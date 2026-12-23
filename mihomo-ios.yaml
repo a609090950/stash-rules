@@ -1,0 +1,290 @@
+mixed-port: 7890
+# 默认关闭局域网共享以防公共 Wi-Fi 暴露代理端口；如需局域网其他设备使用请改为 true
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+find-process-mode: 'off'
+
+tun:
+  enable: true
+  stack: gvisor
+  dns-hijack: ['any:53']
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  # 按分流规则转发 DNS 查询：配合下方 proxy-server-nameserver 与 IP 形式的海外 DoH，避免 DNS 泄漏与递归解析
+  respect-rules: true
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  # 专用于解析代理节点域名（始终直连，不走代理规则）
+  proxy-server-nameserver:
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+  # 国内及局域网域名走国内/系统 DNS，保证 CDN 准确（不使用 geosite:cn，避免加载 geosite.dat 占用内存）
+  nameserver-policy:
+    '*.lan': system
+    '*.local': system
+    'rule-set:China':
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
+  # 默认（海外/未命中国内策略）走 IP 形式的海外加密 DNS，避免国内 DNS 污染与泄漏
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  # 跳过 Fake-IP 的常见局域网、认证页、校时与联机域名
+  fake-ip-filter:
+    - '*.lan'
+    - '*.local'
+    - 'captive.apple.com'
+    - 'time.*.com'
+    - 'ntp.*.com'
+    - '+.stun.*.*'
+    - '+.stun.*.*.*'
+    - '+.stun.*.*.*.*'
+    - '+.stun.*.*.*.*.*'
+    - 'lens.l.google.com'
+    - '*.n.n.srv.nintendo.net'
+    - '+.stun.playstation.net'
+    - 'xbox.*.*.microsoft.com'
+    - '*.*.xboxlive.com'
+    - '*.msftncsi.com'
+    - '*.msftconnecttest.com'
+    - '*.mcdn.bilivideo.cn'
+
+proxy-groups:
+  - name: 🚀 节点选择
+    type: select
+    proxies:
+      - ♻️ 自动选择
+      - 🇭🇰 香港节点
+      - 🇺🇸 美国节点
+      - DIRECT
+    include-all: true
+    exclude-filter: '(?i)剩余|到期|套餐|官网|重置|流量|过期|群|频道|失联|测试|过滤|Traffic|Expire|Reset'
+  - name: ♻️ 自动选择
+    type: url-test
+    include-all: true
+    exclude-filter: '(?i)剩余|到期|套餐|官网|重置|流量|过期|群|频道|失联|测试|过滤|Traffic|Expire|Reset'
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    # 可选：取消下方注释可按节点名微调优先级（默认 1，越小优先级越高，分号分隔）
+    # policy-priority: 'DMIT|HK:0.8;BWG|US:1.0'
+  - name: 🇭🇰 香港节点
+    type: url-test
+    include-all: true
+    filter: '(?i)🇭🇰|港|(?:^|[^a-z])HK(?:[^a-z]|$)|Hong\s*Kong'
+    exclude-filter: '(?i)剩余|到期|套餐|官网|重置|流量|过期|群|频道|失联|测试|过滤|Traffic|Expire|Reset'
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+  - name: 🇺🇸 美国节点
+    type: url-test
+    include-all: true
+    filter: '(?i)🇺🇸|美|(?:^|[^a-z])(US|USA|LA)(?:[^a-z]|$)|BWG|搬瓦工|United States|Los Angeles|San Jose'
+    exclude-filter: '(?i)剩余|到期|套餐|官网|重置|流量|过期|群|频道|失联|测试|过滤|Traffic|Expire|Reset'
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+  - name: 💬 电报消息
+    type: select
+    proxies:
+      - 🚀 节点选择
+      - ♻️ 自动选择
+      - 🇭🇰 香港节点
+      - 🇺🇸 美国节点
+  - name: 🤖 AI 服务
+    type: select
+    proxies:
+      - 🇺🇸 美国节点
+      - 🚀 节点选择
+  - name: 🌍 国外媒体
+    type: select
+    proxies:
+      - 🚀 节点选择
+      - ♻️ 自动选择
+      - 🇭🇰 香港节点
+      - 🇺🇸 美国节点
+  - name: 🎮 游戏平台
+    type: select
+    proxies:
+      - 🎯 全球直连
+      - 🚀 节点选择
+      - 🇭🇰 香港节点
+      - 🇺🇸 美国节点
+  - name: Ⓜ️ 微软服务
+    type: select
+    proxies:
+      - 🎯 全球直连
+      - 🚀 节点选择
+      - 🇺🇸 美国节点
+      - 🇭🇰 香港节点
+  - name: 🍎 苹果服务
+    type: select
+    proxies:
+      - 🎯 全球直连
+      - 🚀 节点选择
+      - 🇺🇸 美国节点
+      - 🇭🇰 香港节点
+  - name: 🎯 全球直连
+    type: select
+    proxies:
+      - DIRECT
+      - 🚀 节点选择
+      - ♻️ 自动选择
+  - name: 🛑 广告拦截
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+  - name: 🐟 漏网之鱼
+    type: select
+    proxies:
+      - 🚀 节点选择
+      - ♻️ 自动选择
+      - 🎯 全球直连
+
+rule-providers:
+  Lan:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"
+    path: ./ruleset/Lan.mrs
+    interval: 86400
+
+  LanIP:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs"
+    path: ./ruleset/LanIP.mrs
+    interval: 86400
+
+  Advertising:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs"
+    path: ./ruleset/Advertising.mrs
+    interval: 86400
+
+  Telegram:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs"
+    path: ./ruleset/Telegram.mrs
+    interval: 86400
+
+  TelegramIP:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs"
+    path: ./ruleset/TelegramIP.mrs
+    interval: 86400
+
+  OpenAI:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs"
+    path: ./ruleset/OpenAI.mrs
+    interval: 86400
+
+  Claude:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/anthropic.mrs"
+    path: ./ruleset/Claude.mrs
+    interval: 86400
+
+  Gemini:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs"
+    path: ./ruleset/Gemini.mrs
+    interval: 86400
+
+  GlobalMedia:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-entertainment.mrs"
+    path: ./ruleset/GlobalMedia.mrs
+    interval: 86400
+
+  Game:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-games.mrs"
+    path: ./ruleset/Game.mrs
+    interval: 86400
+
+  Microsoft:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft.mrs"
+    path: ./ruleset/Microsoft.mrs
+    interval: 86400
+
+  Apple:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs"
+    path: ./ruleset/Apple.mrs
+    interval: 86400
+
+  Global:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs"
+    path: ./ruleset/Global.mrs
+    interval: 86400
+
+  China:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs"
+    path: ./ruleset/China.mrs
+    interval: 86400
+
+  ChinaIP:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs"
+    path: ./ruleset/ChinaIP.mrs
+    interval: 86400
+
+rules:
+  - RULE-SET,Lan,🎯 全球直连
+  - RULE-SET,LanIP,🎯 全球直连,no-resolve
+  - RULE-SET,Advertising,🛑 广告拦截
+  - RULE-SET,Telegram,💬 电报消息
+  - RULE-SET,TelegramIP,💬 电报消息,no-resolve
+  - RULE-SET,OpenAI,🤖 AI 服务
+  - RULE-SET,Claude,🤖 AI 服务
+  - RULE-SET,Gemini,🤖 AI 服务
+  - RULE-SET,GlobalMedia,🌍 国外媒体
+  - RULE-SET,Game,🎮 游戏平台
+  - RULE-SET,Microsoft,Ⓜ️ 微软服务
+  - RULE-SET,Apple,🍎 苹果服务
+  - RULE-SET,Global,🚀 节点选择
+  - RULE-SET,China,🎯 全球直连
+  - RULE-SET,ChinaIP,🎯 全球直连
+  - MATCH,🐟 漏网之鱼
